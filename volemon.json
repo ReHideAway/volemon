@@ -1,0 +1,9 @@
+{
+  "theme": "dark",
+  "width": 440,
+  "system_sounds": "システム音",
+  "apps": [
+    { "name": "Thunderbird", "presets": [25, 50] },
+    { "name": "*", "presets": [50] }
+  ]
+}

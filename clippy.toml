@@ -1,0 +1,4 @@
+# モジュール内の項目順のみ検査する (struct のフィールド順などは対象外)
+source-item-ordering = ["module"]
+# グループ内のアルファベット順は要求しない
+module-items-ordered-within-groupings = "none"

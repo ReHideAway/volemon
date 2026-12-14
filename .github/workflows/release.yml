@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (empty uses v<Cargo.toml version>)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version and release tag
+        run: |
+          $ErrorActionPreference = "Stop"
+          $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $pkg = $meta.packages | Where-Object { $_.name -eq "volemon" } | Select-Object -First 1
+          if (-not $pkg) {
+            throw "Package 'volemon' not found in cargo metadata."
+          }
+
+          $version = $pkg.version
+          $expectedTag = "v$version"
+
+          if ("${{ github.event_name }}" -eq "push") {
+            $tag = "${{ github.ref_name }}"
+            if ($tag -ne $expectedTag) {
+              throw "Tag '$tag' does not match Cargo.toml version '$expectedTag'."
+            }
+          } else {
+            $inputTag = "${{ inputs.tag }}".Trim()
+            $tag = if ($inputTag) { $inputTag } else { $expectedTag }
+          }
+
+          "PKG_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Resolved PKG_VERSION=$version, RELEASE_TAG=$tag"
+
+      - name: Run tests, clippy, and release build
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          cargo clippy --all-targets --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify embedded VersionInfo
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "target\release\volemon.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Built executable not found: $exe"
+          }
+
+          $info = (Get-Item $exe).VersionInfo
+          $expectedVer = "$($env:PKG_VERSION).0"
+
+          if ($info.FileVersion -ne $expectedVer) { throw "FileVersion mismatch: $($info.FileVersion) != $expectedVer" }
+          if ($info.ProductVersion -ne $expectedVer) { throw "ProductVersion mismatch: $($info.ProductVersion) != $expectedVer" }
+          if ($info.ProductName -ne "volemon") { throw "ProductName mismatch: $($info.ProductName)" }
+          if ($info.FileDescription -ne "Volume mixer for Windows") { throw "FileDescription mismatch: $($info.FileDescription)" }
+          if ($info.CompanyName -ne "HideAway") { throw "CompanyName mismatch: $($info.CompanyName)" }
+          if ($info.LegalCopyright -ne "Copyright (C) 2026 HideAway") { throw "LegalCopyright mismatch: $($info.LegalCopyright)" }
+          if ($info.OriginalFilename -ne "volemon.exe") { throw "OriginalFilename mismatch: $($info.OriginalFilename)" }
+          if ($info.InternalName -ne "volemon") { throw "InternalName mismatch: $($info.InternalName)" }
+
+          $info | Format-List FileVersion,ProductVersion,ProductName,FileDescription,CompanyName,LegalCopyright,OriginalFilename,InternalName
+
+      - name: Package release archive
+        run: |
+          $ErrorActionPreference = "Stop"
+          $staging = Join-Path $env:RUNNER_TEMP "volemon-staging"
+          if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
+          New-Item -ItemType Directory -Path $staging | Out-Null
+
+          Copy-Item "target\release\volemon.exe" -Destination $staging
+          Copy-Item "volemon.json" -Destination $staging
+
+          $zipPath = Join-Path $env:RUNNER_TEMP "volemon-$($env:RELEASE_TAG)-x86_64-pc-windows-msvc.zip"
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Compress-Archive -Path "$staging\*" -DestinationPath $zipPath -CompressionLevel Optimal
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $entries = $archive.Entries | ForEach-Object { $_.FullName }
+            Write-Host "Archive entries: $($entries -join ', ')"
+            if ($entries -notcontains "volemon.exe" -or $entries -notcontains "volemon.json") {
+              throw "Archive is missing required files."
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
+          "RELEASE_ZIP=$zipPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG $env:RELEASE_ZIP --clobber
+          } else {
+            gh release create $env:RELEASE_TAG $env:RELEASE_ZIP --target $env:GITHUB_SHA --title $env:RELEASE_TAG --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

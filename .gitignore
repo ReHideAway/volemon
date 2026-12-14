@@ -1,0 +1,60 @@
+# Ignore all dotfiles and dot-directories
+.*
+!.gitignore
+!.github/
+python-3.12.10-embed-amd64/
+.py/
+
+# Ignore all batch files
+*.bat
+*.pdf
+*.xlsm
+*.xlsx
+models/
+.old_doc/
+tools/
+
+# Ignore all test files
+z-test-*
+z-jj-*.bat
+z-uv-*.bat
+
+# Ignore temporary files
+~$*
+
+model/
+
+# Python
+uv.lock
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+.Python
+env/
+venv/
+.venv/
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Rust
+target/
+**/target/
+
+# Common editor / environment
+.vscode/
+.idea/
+.env
+/target
+
+# Work notes (not published)
+Leak.md
+memlog.txt
+残存バグ候補*.md
