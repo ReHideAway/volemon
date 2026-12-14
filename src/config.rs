@@ -11,7 +11,7 @@ const DEFAULT_SYSTEM_SOUNDS: &str = "システム音";
 const MIN_WIDTH: f32 = 320.0;
 const MAX_WIDTH: f32 = 2000.0;
 // 1 行に並べられるプリセットの上限 (これを超えると行幅が破綻する)
-const MAX_PRESETS: usize = 4;
+const MAX_PRESETS: usize = 10;
 
 /// テーマ。設定ファイルでは "dark" / "light"
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
@@ -269,9 +269,13 @@ mod tests {
 
     #[test]
     fn width_is_clamped_and_presets_capped() {
-        let c = parse(r#"{"width":10,"apps":[{"name":"a*","presets":[10,20,30,40,50,60]}]}"#);
+        let c =
+            parse(r#"{"width":10,"apps":[{"name":"a*","presets":[1,2,3,4,5,6,7,8,9,10,11,12]}]}"#);
         assert_eq!(c.width, MIN_WIDTH);
-        assert_eq!(c.presets("abc").unwrap(), [10.0, 20.0, 30.0, 40.0]);
+        assert_eq!(
+            c.presets("abc").unwrap(),
+            [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
+        );
 
         let c = parse(r#"{"width":99999}"#);
         assert_eq!(c.width, MAX_WIDTH);
