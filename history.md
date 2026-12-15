@@ -43,6 +43,7 @@
   - Esc / フォーカス喪失 / 項目クリックで閉じ、次回は位置だけ変えて再利用
   - 右クリック位置 (物理px) とマウスのあるモニタの作業領域から表示位置を計算 (DPI 追従、画面外に出さない)
 - iced::application から iced::daemon へ変更しマルチウィンドウ対応 (メニューウィンドウ用)
+- iced [#2659](https://github.com/iced-rs/iced/issues/2659) によるメモリーリーク発覚修正。
 - 固定アイコンの image::Handle を LazyLock で 1 回だけ生成して使い回す (メモリリーク修正)
 - クレート名を volume-mixer から volemon に変更
 - about.toml / about.hbs / spec.md / ui_base/icons (SVG と生成スクリプト) を削除
